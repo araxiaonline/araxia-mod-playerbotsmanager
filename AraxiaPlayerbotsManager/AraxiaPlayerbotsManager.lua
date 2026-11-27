@@ -58,6 +58,31 @@ local function EnsurePopupEntries()
     end
 end
 
+local function HideConflictingPanels()
+    -- Inspect and Character share the left UIPanel slot; leaving Character open
+    -- stacks paperdoll tabs / chrome and lets unit frames bleed through.
+    CloseMenus()
+    if CharacterFrame and CharacterFrame:IsShown() then
+        HideUIPanel(CharacterFrame)
+    end
+    if DressUpFrame and DressUpFrame:IsShown() then
+        HideUIPanel(DressUpFrame)
+    end
+end
+
+local function ShowInspectFront()
+    if not InspectFrame then
+        return
+    end
+    -- Pull above party/unit frames that sit in the same screen corner.
+    if InspectFrame.SetFrameStrata then
+        InspectFrame:SetFrameStrata("HIGH")
+    end
+    if InspectFrame.Raise then
+        InspectFrame:Raise()
+    end
+end
+
 local function OpenBotCharacterSheet(unit)
     if not unit or not UnitExists(unit) then
         return
@@ -68,6 +93,9 @@ local function OpenBotCharacterSheet(unit)
     end
     if UnitIsUnit(unit, "player") then
         -- Self sheet stays on CharacterFrame; this menu is for other units.
+        if InspectFrame and InspectFrame:IsShown() then
+            HideUIPanel(InspectFrame)
+        end
         ToggleCharacter("PaperDollFrame")
         return
     end
@@ -84,8 +112,10 @@ local function OpenBotCharacterSheet(unit)
         end
     end
 
+    HideConflictingPanels()
     -- Stock path used by the default Inspect UnitPopup button.
     InspectUnit(unit)
+    ShowInspectFront()
 end
 
 local function OnUnitPopupClick(self)
