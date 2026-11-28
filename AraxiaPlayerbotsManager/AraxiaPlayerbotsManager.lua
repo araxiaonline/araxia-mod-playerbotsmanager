@@ -59,12 +59,24 @@ local function EnsurePopupEntries()
 end
 
 local function HideConflictingPanels()
-    -- Inspect and Character share the left UIPanel slot; leaving Character open
-    -- stacks paperdoll tabs / chrome and lets unit frames bleed through.
+    -- Inspect and Character share the left UIPanel slot. Leaving Character open
+    -- stacks paperdoll slots / chrome under Inspect (floating icons + tab bleed).
     CloseMenus()
-    if CharacterFrame and CharacterFrame:IsShown() then
-        HideUIPanel(CharacterFrame)
+
+    if CharacterFrame then
+        if CharacterFrame:IsShown() then
+            HideUIPanel(CharacterFrame)
+        end
+        -- UIPanel can leave it marked shown after an area conflict; force it.
+        if CharacterFrame.IsShown and CharacterFrame:IsShown() then
+            CharacterFrame:Hide()
+        end
     end
+
+    if PaperDollFrame and PaperDollFrame:IsShown() then
+        PaperDollFrame:Hide()
+    end
+
     if DressUpFrame and DressUpFrame:IsShown() then
         HideUIPanel(DressUpFrame)
     end
@@ -74,12 +86,45 @@ local function ShowInspectFront()
     if not InspectFrame then
         return
     end
-    -- Pull above party/unit frames that sit in the same screen corner.
+    -- Above PlayerFrame / party frames that sit in the same screen corner.
+    -- DIALOG beats MEDIUM unit frames; SetToplevel keeps Raise sticky across layout.
     if InspectFrame.SetFrameStrata then
-        InspectFrame:SetFrameStrata("HIGH")
+        InspectFrame:SetFrameStrata("DIALOG")
+    end
+    if InspectFrame.SetToplevel then
+        InspectFrame:SetToplevel(true)
+    end
+    if InspectFrame.SetFrameLevel then
+        InspectFrame:SetFrameLevel(100)
     end
     if InspectFrame.Raise then
         InspectFrame:Raise()
+    end
+end
+
+local function ReinforceInspectExclusive()
+    if not InspectFrame or not InspectFrame:IsShown() then
+        return
+    end
+    HideConflictingPanels()
+    ShowInspectFront()
+end
+
+local inspectHooksAttached = false
+
+local function AttachInspectHooks()
+    if inspectHooksAttached or not InspectFrame then
+        return
+    end
+    inspectHooksAttached = true
+
+    InspectFrame:HookScript("OnShow", function()
+        ReinforceInspectExclusive()
+    end)
+
+    -- ShowUIPanel / layout runs after InspectUnit returns and can re-order strata.
+    if type(UpdateUIPanelPositions) == "function" then
+        hooksecurefunc("UpdateUIPanelPositions", ReinforceInspectExclusive)
     end
 end
 
@@ -112,10 +157,11 @@ local function OpenBotCharacterSheet(unit)
         end
     end
 
+    AttachInspectHooks()
     HideConflictingPanels()
     -- Stock path used by the default Inspect UnitPopup button.
     InspectUnit(unit)
-    ShowInspectFront()
+    ReinforceInspectExclusive()
 end
 
 local function OnUnitPopupClick(self)
@@ -136,6 +182,9 @@ local function OnEvent(self, event, name)
     if event == "ADDON_LOADED" and name == ADDON_NAME then
         EnsurePopupEntries()
         hooksecurefunc("UnitPopup_OnClick", OnUnitPopupClick)
+        if IsAddOnLoaded("Blizzard_InspectUI") then
+            AttachInspectHooks()
+        end
         self:UnregisterEvent("ADDON_LOADED")
     end
 end
