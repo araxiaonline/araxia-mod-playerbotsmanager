@@ -2,53 +2,24 @@
 
 WotLK 3.3.5a client addon for managing / inspecting **mod-playerbots** on Araxia opendev.
 
-**Source of truth:** this repo. Copy into the game’s `Interface/AddOns/` (do not treat the game tree as canonical).
+**Source of truth:** this repo. Sync into game `Interface/AddOns/` (do not treat the game tree as canonical).
 
-Related client stories:
+Related stories in [AraxiaClientWotLK](https://github.com/araxiaonline/AraxiaClientWotLK): 3.1 Character/Inspect · 3.2 chat controls · 4.4 Bags RPC UI.
 
-- [3.1 party Inspect](https://github.com/araxiaonline/AraxiaClientWotLK/blob/araxia-main/docs/araxia/stories/3.1.playerbots-party-inspect-sheet.md)
-- [3.2 UnitPopup chat controls](https://github.com/araxiaonline/AraxiaClientWotLK/blob/araxia-main/docs/araxia/stories/3.2.playerbots-unitpopup-chat-controls.md)
-
-## Prototype (0.2) — stories 3.1 + 3.2
+## Prototype (0.3)
 
 Right-click a **party / raid / player** unit → **Playerbot**:
 
 | Menu | Action |
 |---|---|
-| **Character** | Stock **Inspect** UI for that unit (not `CharacterFrame`) |
-| **Follow** / **Stay** / **Attack** / **Grind** / **Flee** | Whisper that command to the unit’s name |
+| **Character** | Stock **Inspect** UI |
+| **Bags** | RPC bag list; click bag item to equip, worn (`[E]`) to unequip (needs `araxia_rpc` + `mod-araxia-rpc`) |
+| **Follow** / **Stay** / **Attack** / **Grind** / **Flee** | Whisper that command |
 
 ## Sync
 
-From this repo:
-
 ```bash
 ./scripts/sync-to-client.sh
-# or
-./scripts/sync-to-client.sh "/path/to/Interface/AddOns/AraxiaPlayerbotsManager"
 ```
 
-Pull edits made in-game (if any) back:
-
-```bash
-./scripts/sync-from-client.sh
-```
-
-Default paths assume this repo sits next to `AraxiaClientWotLK` and Mac `bin/Mac/Interface` is linked to your Araxia install.
-
-Then `/reload` (or restart) WowClient and enable the addon if needed.
-
-## Layout
-
-```
-AraxiaPlayerbotsManager/     # addon folder (name must match AddOns dir)
-  AraxiaPlayerbotsManager.toc
-  AraxiaPlayerbotsManager.lua
-scripts/
-  sync-to-client.sh
-  sync-from-client.sh
-```
-
-## Later
-
-Bags / custom paperdoll (needs Araxia RPC product methods), richer strategy UI, `mod-playerbots-araxia` structured messages.
+Then `/reload` WowClient.
