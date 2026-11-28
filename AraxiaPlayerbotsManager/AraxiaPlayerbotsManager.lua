@@ -904,6 +904,11 @@ local function EnsureBagsFrame()
 end
 
 OpenBotBagsPanel = function(unit)
+    -- Prefer AraxiaUI Bot Manager (story 5.3) when present.
+    if AraxiaUI and type(AraxiaUI.OpenBotManager) == "function" then
+        AraxiaUI.OpenBotManager(unit)
+        return
+    end
     if not unit or not UnitExists(unit) or not UnitIsPlayer(unit) then
         UIErrorsFrame:AddMessage("Playerbot Bags: need a player unit.", 1, 0.1, 0.1)
         return
@@ -928,6 +933,7 @@ OpenBotBagsPanel = function(unit)
     RequestBotBags(name)
 end
 -- MCP / macro helper: /run AraxiaOpenBotBagsPanel("party1")
+-- When AraxiaUI is loaded it also assigns this global to its manager.
 AraxiaOpenBotBagsPanel = OpenBotBagsPanel
 
 local function OnEvent(self, event, name)
