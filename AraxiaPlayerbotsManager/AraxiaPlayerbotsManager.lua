@@ -1,8 +1,8 @@
 --[[
-  Araxia Playerbots Manager — stories 3.1 + 3.2 + 4.4
+  Araxia Playerbots Manager — stories 3.1 + 3.2 + 4.4 + 4.5
 
   UnitPopup: Playerbot → Character (Inspect)
-             Playerbot → Bags (RPC list / equip / unequip)
+             Playerbot → Bags (RPC icons / paperdoll / equip / unequip)
              Playerbot → Follow / Stay / Attack / Grind / Flee (whisper)
 ]]
 
@@ -244,15 +244,45 @@ local function OnUnitPopupClick(self)
 end
 
 ---------------------------------------------------------------------------
--- Bags panel (story 4.4) — requires client module AraxiaRequest
+-- Bags panel (stories 4.4 + 4.5) — icons / tooltips / worn paperdoll
+-- Requires client module AraxiaRequest. Visuals are provisional.
 ---------------------------------------------------------------------------
 
 local bagsFrame
 local bagsScrollChild
 local bagsBotName
 local bagsPendingId
-local ROW_HEIGHT = 18
-local VISIBLE_ROWS = 16
+local bagsLastPayload
+local SLOT_SIZE = 36
+local GRID_COLS = 5
+
+-- Forward locals used by item-button click handlers created earlier in file order.
+local RequestBotBags
+local RequestBotItemAction
+
+-- Equipment slot id -> relative paperdoll anchor (left/right columns).
+-- Matches stock CharacterFrame rough layout (provisional).
+local PAPERDOLL_SLOTS = {
+    { slot = 0,  label = "Head",     side = "left",  row = 0 },
+    { slot = 1,  label = "Neck",     side = "left",  row = 1 },
+    { slot = 2,  label = "Shoulder", side = "left",  row = 2 },
+    { slot = 14, label = "Back",     side = "left",  row = 3 },
+    { slot = 4,  label = "Chest",    side = "left",  row = 4 },
+    { slot = 3,  label = "Shirt",    side = "left",  row = 5 },
+    { slot = 18, label = "Tabard",   side = "left",  row = 6 },
+    { slot = 8,  label = "Wrist",    side = "left",  row = 7 },
+    { slot = 9,  label = "Hands",    side = "right", row = 0 },
+    { slot = 5,  label = "Waist",    side = "right", row = 1 },
+    { slot = 6,  label = "Legs",     side = "right", row = 2 },
+    { slot = 7,  label = "Feet",     side = "right", row = 3 },
+    { slot = 10, label = "Finger",   side = "right", row = 4 },
+    { slot = 11, label = "Finger",   side = "right", row = 5 },
+    { slot = 12, label = "Trinket",  side = "right", row = 6 },
+    { slot = 13, label = "Trinket",  side = "right", row = 7 },
+    { slot = 15, label = "Main",     side = "bottom", col = 0 },
+    { slot = 16, label = "Off",      side = "bottom", col = 1 },
+    { slot = 17, label = "Ranged",   side = "bottom", col = 2 },
+}
 
 local function IsWornSlot(bag, slot)
     return bag == 255 and slot >= 0 and slot <= 18
@@ -271,20 +301,99 @@ local function ParseBagItems(payload)
             n = tonumber(n) or 1,
         })
     end
-    table.sort(items, function(a, b)
-        if a.b == b.b then
-            return a.s < b.s
-        end
-        -- Worn first
-        if a.b == 255 and b.b ~= 255 then
-            return true
-        end
-        if b.b == 255 and a.b ~= 255 then
-            return false
-        end
-        return a.b < b.b
-    end)
     return items
+end
+
+local function ShowItemTooltip(owner, itemId)
+    if not itemId then
+        return
+    end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetHyperlink("item:" .. itemId)
+    GameTooltip:Show()
+end
+
+local function ClearSlotButton(btn)
+    btn.item = nil
+    btn.icon:SetTexture("Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
+    if btn.count then
+        btn.count:SetText("")
+    end
+    btn:SetAlpha(0.55)
+end
+
+local function FillSlotButton(btn, item)
+    btn.item = item
+    if not item then
+        ClearSlotButton(btn)
+        return
+    end
+    local texture = GetItemIcon(item.id)
+    if not texture then
+        local _, _, _, _, _, _, _, _, _, tex = GetItemInfo(item.id)
+        texture = tex
+    end
+    btn.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
+    if btn.count then
+        if item.n and item.n > 1 then
+            btn.count:SetText(tostring(item.n))
+        else
+            btn.count:SetText("")
+        end
+    end
+    btn:SetAlpha(1)
+end
+
+local function MakeItemButton(parent, name)
+    local btn = CreateFrame("Button", name, parent)
+    btn:SetWidth(SLOT_SIZE)
+    btn:SetHeight(SLOT_SIZE)
+    btn:EnableMouse(true)
+    btn:RegisterForClicks("LeftButtonUp")
+
+    local border = btn:CreateTexture(nil, "BACKGROUND")
+    border:SetAllPoints()
+    border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    border:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+
+    btn.icon = btn:CreateTexture(nil, "ARTWORK")
+    btn.icon:SetPoint("TOPLEFT", 2, -2)
+    btn.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+
+    btn.count = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    btn.count:SetPoint("BOTTOMRIGHT", -2, 2)
+
+    local hl = btn:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    hl:SetBlendMode("ADD")
+
+    btn:SetScript("OnEnter", function(self)
+        if self.item then
+            ShowItemTooltip(self, self.item.id)
+        elseif self.emptyTip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.emptyTip)
+            GameTooltip:Show()
+        end
+    end)
+    btn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    btn:SetScript("OnClick", function(self)
+        if not bagsBotName or not self.item then
+            return
+        end
+        local it = self.item
+        if IsWornSlot(it.b, it.s) then
+            RequestBotItemAction("bot.item.unequip", bagsBotName, it.b, it.s)
+        else
+            RequestBotItemAction("bot.item.equip", bagsBotName, it.b, it.s)
+        end
+    end)
+
+    ClearSlotButton(btn)
+    return btn
 end
 
 local function EnsureBagsRpcListener()
@@ -293,7 +402,15 @@ local function EnsureBagsRpcListener()
     end
     local f = CreateFrame("Frame")
     f:RegisterEvent("ARAXIA_RPC_RESPONSE")
-    f:SetScript("OnEvent", function(_, _, requestId, ok, payload)
+    f:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    f:SetScript("OnEvent", function(_, event, a1, a2, a3)
+        if event == "GET_ITEM_INFO_RECEIVED" then
+            if bagsFrame and bagsFrame:IsShown() and bagsLastPayload then
+                bagsFrame:RefreshFromPayload(bagsLastPayload)
+            end
+            return
+        end
+        local requestId, ok, payload = a1, a2, a3
         if bagsPendingId and tonumber(requestId) == tonumber(bagsPendingId) then
             bagsPendingId = nil
             if not ok then
@@ -308,7 +425,7 @@ local function EnsureBagsRpcListener()
     AraxiaPbBagsListener = f
 end
 
-local function RequestBotBags(name)
+RequestBotBags = function(name)
     if type(AraxiaRequest) ~= "function" then
         UIErrorsFrame:AddMessage("Playerbot Bags: AraxiaRequest missing (load araxia_rpc module).", 1, 0.1, 0.1)
         return
@@ -317,7 +434,7 @@ local function RequestBotBags(name)
     bagsPendingId = AraxiaRequest("bot.bags.list", '{"name":"' .. name .. '"}')
 end
 
-local function RequestBotItemAction(method, name, bag, slot)
+RequestBotItemAction = function(method, name, bag, slot)
     if type(AraxiaRequest) ~= "function" then
         return
     end
@@ -332,9 +449,10 @@ local function EnsureBagsFrame()
     end
 
     local f = CreateFrame("Frame", "AraxiaPlayerbotsBagsFrame", UIParent)
-    f:SetWidth(320)
-    f:SetHeight(360)
+    f:SetWidth(520)
+    f:SetHeight(420)
     f:SetPoint("CENTER", 0, 40)
+    f:SetFrameStrata("DIALOG")
     f:SetBackdrop({
         bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
         edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -370,71 +488,113 @@ local function EnsureBagsFrame()
         end
     end)
 
+    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", 18, -36)
+    hint:SetText("Click worn to unequip · click bag item to equip")
+
+    -- Left: paperdoll worn slots
+    local doll = CreateFrame("Frame", nil, f)
+    doll:SetPoint("TOPLEFT", 18, -54)
+    doll:SetWidth(200)
+    doll:SetHeight(340)
+    f.doll = doll
+
+    local leftCol = CreateFrame("Frame", nil, doll)
+    leftCol:SetPoint("TOPLEFT", 0, 0)
+    leftCol:SetWidth(SLOT_SIZE)
+    leftCol:SetHeight(8 * (SLOT_SIZE + 4))
+
+    local rightCol = CreateFrame("Frame", nil, doll)
+    rightCol:SetPoint("TOPRIGHT", 0, 0)
+    rightCol:SetWidth(SLOT_SIZE)
+    rightCol:SetHeight(8 * (SLOT_SIZE + 4))
+
+    local bottomRow = CreateFrame("Frame", nil, doll)
+    bottomRow:SetPoint("BOTTOM", 0, 8)
+    bottomRow:SetWidth(3 * (SLOT_SIZE + 4))
+    bottomRow:SetHeight(SLOT_SIZE)
+
+    f.worn = {}
+    for _, def in ipairs(PAPERDOLL_SLOTS) do
+        local btn = MakeItemButton(doll, "AraxiaPbWorn" .. def.slot)
+        btn.emptyTip = def.label
+        if def.side == "left" then
+            btn:SetPoint("TOPLEFT", leftCol, "TOPLEFT", 0, -def.row * (SLOT_SIZE + 4))
+        elseif def.side == "right" then
+            btn:SetPoint("TOPLEFT", rightCol, "TOPLEFT", 0, -def.row * (SLOT_SIZE + 4))
+        else
+            btn:SetPoint("LEFT", bottomRow, "LEFT", def.col * (SLOT_SIZE + 4), 0)
+        end
+        f.worn[def.slot] = btn
+    end
+
+    -- Right: bag / backpack icon grid
+    local gridLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    gridLabel:SetPoint("TOPLEFT", 230, -54)
+    gridLabel:SetText("Bags")
+
     local scroll = CreateFrame("ScrollFrame", "AraxiaPlayerbotsBagsScroll", f, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 16, -40)
+    scroll:SetPoint("TOPLEFT", 230, -72)
     scroll:SetPoint("BOTTOMRIGHT", -36, 16)
 
     local child = CreateFrame("Frame", nil, scroll)
-    child:SetWidth(260)
-    child:SetHeight(VISIBLE_ROWS * ROW_HEIGHT)
+    child:SetWidth(GRID_COLS * (SLOT_SIZE + 4))
+    child:SetHeight(200)
     scroll:SetScrollChild(child)
     bagsScrollChild = child
 
-    f.rows = {}
-    for i = 1, 40 do
-        local row = CreateFrame("Button", nil, child)
-        row:SetHeight(ROW_HEIGHT)
-        row:SetWidth(250)
-        row:SetPoint("TOPLEFT", 0, -((i - 1) * ROW_HEIGHT))
-        row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        row.label:SetPoint("LEFT", 2, 0)
-        row.label:SetJustifyH("LEFT")
-        row.label:SetWidth(246)
-        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        row:SetScript("OnClick", function(self)
-            if not bagsBotName or not self.item then
-                return
-            end
-            local it = self.item
-            if IsWornSlot(it.b, it.s) then
-                RequestBotItemAction("bot.item.unequip", bagsBotName, it.b, it.s)
-            else
-                RequestBotItemAction("bot.item.equip", bagsBotName, it.b, it.s)
-            end
-        end)
-        row:Hide()
-        f.rows[i] = row
+    f.bagButtons = {}
+    for i = 1, 80 do
+        local btn = MakeItemButton(child, "AraxiaPbBag" .. i)
+        local col = (i - 1) % GRID_COLS
+        local row = math.floor((i - 1) / GRID_COLS)
+        btn:SetPoint("TOPLEFT", col * (SLOT_SIZE + 4), -row * (SLOT_SIZE + 4))
+        btn:Hide()
+        f.bagButtons[i] = btn
     end
 
     function f:RefreshFromPayload(payload)
+        bagsLastPayload = payload
         local items = ParseBagItems(payload)
         local nameMatch = payload and string.match(payload, '"name":"([^"]+)"')
         if nameMatch then
             bagsBotName = nameMatch
             self.title:SetText("Bags: " .. nameMatch)
         end
-        bagsScrollChild:SetHeight(math.max(VISIBLE_ROWS, #items) * ROW_HEIGHT)
-        for i, row in ipairs(self.rows) do
-            local it = items[i]
-            if it then
-                local itemName, _, quality = GetItemInfo(it.id)
-                if not itemName then
-                    itemName = "item:" .. it.id
-                end
-                local prefix = IsWornSlot(it.b, it.s) and "|cff00ff00[E]|r " or ""
-                local count = (it.n and it.n > 1) and (" x" .. it.n) or ""
-                row.label:SetText(prefix .. itemName .. count)
-                if quality then
-                    local r, g, b = GetItemQualityColor(quality)
-                    row.label:SetTextColor(r, g, b)
-                else
-                    row.label:SetTextColor(1, 1, 1)
-                end
-                row.item = it
-                row:Show()
+
+        local wornMap = {}
+        local bagList = {}
+        for _, it in ipairs(items) do
+            -- Touch cache so GET_ITEM_INFO_RECEIVED can refresh icons/names.
+            GetItemInfo(it.id)
+            if IsWornSlot(it.b, it.s) then
+                wornMap[it.s] = it
             else
-                row.item = nil
-                row:Hide()
+                table.insert(bagList, it)
+            end
+        end
+
+        for slot, btn in pairs(self.worn) do
+            FillSlotButton(btn, wornMap[slot])
+        end
+
+        table.sort(bagList, function(a, b)
+            if a.b == b.b then
+                return a.s < b.s
+            end
+            return a.b < b.b
+        end)
+
+        local rows = math.max(1, math.ceil(#bagList / GRID_COLS))
+        bagsScrollChild:SetHeight(rows * (SLOT_SIZE + 4))
+        for i, btn in ipairs(self.bagButtons) do
+            local it = bagList[i]
+            if it then
+                FillSlotButton(btn, it)
+                btn:Show()
+            else
+                btn.item = nil
+                btn:Hide()
             end
         end
     end

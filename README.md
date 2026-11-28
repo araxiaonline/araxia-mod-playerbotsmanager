@@ -2,19 +2,21 @@
 
 WotLK 3.3.5a client addon for managing / inspecting **mod-playerbots** on Araxia opendev.
 
-**Source of truth:** this repo. Sync into game `Interface/AddOns/` (do not treat the game tree as canonical).
+**Source of truth:** this repo. Sync into game `Interface/AddOns/`.
 
-Related stories in [AraxiaClientWotLK](https://github.com/araxiaonline/AraxiaClientWotLK): 3.1 Character/Inspect · 3.2 chat controls · 4.4 Bags RPC UI.
+Related stories in [AraxiaClientWotLK](https://github.com/araxiaonline/AraxiaClientWotLK): 3.1 · 3.2 · 4.4 · 4.5.
 
-## Prototype (0.3)
+## Prototype (0.4)
 
 Right-click a **party / raid / player** unit → **Playerbot**:
 
 | Menu | Action |
 |---|---|
 | **Character** | Stock **Inspect** UI |
-| **Bags** | RPC bag list; click bag item to equip, worn (`[E]`) to unequip (needs `araxia_rpc` + `mod-araxia-rpc`) |
+| **Bags** | Worn paperdoll + bag icon grid (tooltips); click to equip/unequip via Araxia RPC |
 | **Follow** / **Stay** / **Attack** / **Grind** / **Flee** | Whisper that command |
+
+Bags UI needs client `araxia_rpc` + server `mod-araxia-rpc`. Layout is provisional.
 
 ## Sync
 
