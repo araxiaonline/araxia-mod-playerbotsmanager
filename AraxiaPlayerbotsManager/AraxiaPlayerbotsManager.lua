@@ -1,13 +1,21 @@
 --[[
-  Araxia Playerbots Manager — story 3.1 prototype
+  Araxia Playerbots Manager — stories 3.1 + 3.2
 
-  UnitPopup: Playerbot → Character
-  Opens stock Blizzard Inspect for the selected party/raid player unit.
+  UnitPopup: Playerbot → Character (Inspect)
+             Playerbot → Follow / Stay / Attack / Grind / Flee (whisper)
 ]]
 
 local ADDON_NAME = ...
 local MENU_KEY = "ARAXIAPB_MENU"
 local CHARACTER_KEY = "ARAXIAPB_CHARACTER"
+
+local CHAT_BUTTONS = {
+    { key = "ARAXIAPB_FOLLOW", text = "Follow", command = "follow" },
+    { key = "ARAXIAPB_STAY",   text = "Stay",   command = "stay" },
+    { key = "ARAXIAPB_ATTACK", text = "Attack", command = "attack" },
+    { key = "ARAXIAPB_GRIND",  text = "Grind",  command = "grind" },
+    { key = "ARAXIAPB_FLEE",   text = "Flee",   command = "flee" },
+}
 
 local TARGET_MENUS = {
     "PARTY",
@@ -15,6 +23,11 @@ local TARGET_MENUS = {
     "RAID",
     "RAID_PLAYER",
 }
+
+local chatCommandByKey = {}
+for _, entry in ipairs(CHAT_BUTTONS) do
+    chatCommandByKey[entry.key] = entry.command
+end
 
 local function MenuAlreadyHas(menu, key)
     for _, entry in ipairs(menu) do
@@ -43,12 +56,21 @@ local function EnsurePopupEntries()
         text = "Character",
         dist = 0,
     }
+    for _, entry in ipairs(CHAT_BUTTONS) do
+        UnitPopupButtons[entry.key] = {
+            text = entry.text,
+            dist = 0,
+        }
+    end
     UnitPopupButtons[MENU_KEY] = {
         text = "Playerbot",
         dist = 0,
         nested = 1,
     }
     UnitPopupMenus[MENU_KEY] = { CHARACTER_KEY }
+    for _, entry in ipairs(CHAT_BUTTONS) do
+        table.insert(UnitPopupMenus[MENU_KEY], entry.key)
+    end
 
     for _, which in ipairs(TARGET_MENUS) do
         local menu = UnitPopupMenus[which]
@@ -164,18 +186,48 @@ local function OpenBotCharacterSheet(unit)
     ReinforceInspectExclusive()
 end
 
-local function OnUnitPopupClick(self)
-    local button = self.value
-    if button ~= CHARACTER_KEY then
+local function WhisperBotCommand(unit, command)
+    if not unit or not UnitExists(unit) then
+        return
+    end
+    if not UnitIsPlayer(unit) then
+        UIErrorsFrame:AddMessage("Playerbot: unit is not a player.", 1.0, 0.1, 0.1)
+        return
+    end
+    if UnitIsUnit(unit, "player") then
+        UIErrorsFrame:AddMessage("Playerbot: cannot whisper yourself.", 1.0, 0.1, 0.1)
         return
     end
 
+    local name = UnitName(unit)
+    if not name or name == "" then
+        UIErrorsFrame:AddMessage("Playerbot: unit has no name.", 1.0, 0.1, 0.1)
+        return
+    end
+
+    SendChatMessage(command, "WHISPER", nil, name)
+end
+
+local function ResolvePopupUnit()
     local dropdown = UIDROPDOWNMENU_INIT_MENU
     local unit = dropdown and dropdown.unit
     if not unit or unit == "" then
         unit = "target"
     end
-    OpenBotCharacterSheet(unit)
+    return unit
+end
+
+local function OnUnitPopupClick(self)
+    local button = self.value
+    if button == CHARACTER_KEY then
+        OpenBotCharacterSheet(ResolvePopupUnit())
+        return
+    end
+
+    local command = chatCommandByKey[button]
+    if command then
+        WhisperBotCommand(ResolvePopupUnit(), command)
+    end
 end
 
 local function OnEvent(self, event, name)
