@@ -1,8 +1,8 @@
 ## Interface: 30300
 ## Title: Araxia Playerbots Manager
-## Notes: Party/raid UnitPopup Playerbot → Character (stock Inspect sheet)
+## Notes: Party/raid UnitPopup Playerbot → Character (Inspect) + Follow/Stay/Attack/Grind/Flee
 ## Author: Araxia
-## Version: 0.1.0
-## X-Story: docs/araxia/stories/3.1.playerbots-party-inspect-sheet.md (AraxiaClientWotLK)
+## Version: 0.2.0
+## X-Story: docs/araxia/stories/3.1 + 3.2 (AraxiaClientWotLK)
 
 AraxiaPlayerbotsManager.lua

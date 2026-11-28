@@ -4,11 +4,19 @@ WotLK 3.3.5a client addon for managing / inspecting **mod-playerbots** on Araxia
 
 **Source of truth:** this repo. Copy into the game’s `Interface/AddOns/` (do not treat the game tree as canonical).
 
-Related client story: [AraxiaClientWotLK `3.1.playerbots-party-inspect-sheet`](https://github.com/araxiaonline/AraxiaClientWotLK/blob/araxia-main/docs/araxia/stories/3.1.playerbots-party-inspect-sheet.md).
+Related client stories:
 
-## Prototype (0.1) — story 3.1
+- [3.1 party Inspect](https://github.com/araxiaonline/AraxiaClientWotLK/blob/araxia-main/docs/araxia/stories/3.1.playerbots-party-inspect-sheet.md)
+- [3.2 UnitPopup chat controls](https://github.com/araxiaonline/AraxiaClientWotLK/blob/araxia-main/docs/araxia/stories/3.2.playerbots-unitpopup-chat-controls.md)
 
-Right-click a **party / raid / player** unit → **Playerbot** → **Character** → stock **Inspect** UI for that unit (Blizzard sheet for another player, not `CharacterFrame`).
+## Prototype (0.2) — stories 3.1 + 3.2
+
+Right-click a **party / raid / player** unit → **Playerbot**:
+
+| Menu | Action |
+|---|---|
+| **Character** | Stock **Inspect** UI for that unit (not `CharacterFrame`) |
+| **Follow** / **Stay** / **Attack** / **Grind** / **Flee** | Whisper that command to the unit’s name |
 
 ## Sync
 
@@ -41,6 +49,6 @@ scripts/
   sync-from-client.sh
 ```
 
-## Later (not in 0.1)
+## Later
 
-Chat-driven bot controls, bags/spellbook, `mod-playerbots-araxia` structured messages.
+Bags / custom paperdoll (needs Araxia RPC product methods), richer strategy UI, `mod-playerbots-araxia` structured messages.
