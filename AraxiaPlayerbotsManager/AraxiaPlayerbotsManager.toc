@@ -1,8 +1,8 @@
 ## Interface: 30300
 ## Title: Araxia Playerbots Manager
-## Notes: Party/raid UnitPopup Playerbot → Character (Inspect) + Follow/Stay/Attack/Grind/Flee
+## Notes: Playerbot UnitPopup: Character, Bags (RPC), Follow/Stay/Attack/Grind/Flee
 ## Author: Araxia
-## Version: 0.2.0
-## X-Story: docs/araxia/stories/3.1 + 3.2 (AraxiaClientWotLK)
+## Version: 0.3.0
+## X-Story: docs/araxia/stories/3.1 3.2 4.4 (AraxiaClientWotLK)
 
 AraxiaPlayerbotsManager.lua
