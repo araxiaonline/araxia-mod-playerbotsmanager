@@ -13,7 +13,7 @@ Right-click a **party / raid / player** unit → **Playerbot**:
 | Menu | Action |
 |---|---|
 | **Character** | Stock **Inspect** UI |
-| **Bags** | Worn paperdoll + bag icon grid (tooltips); click to equip/unequip via Araxia RPC |
+| **Bags** | Worn paperdoll (3D model + slots) + backpack grid; bot dropdown; click equip or drag-move (checkbox) via Araxia RPC |
 | **Follow** / **Stay** / **Attack** / **Grind** / **Flee** | Whisper that command |
 
 Bags UI needs client `araxia_rpc` + server `mod-araxia-rpc`. Layout is provisional.

@@ -1,8 +1,9 @@
 ## Interface: 30300
 ## Title: Araxia Playerbots Manager
-## Notes: Playerbot UnitPopup: Character, Bags (icons/paperdoll RPC), Follow/Stay/Attack
+## Notes: Playerbot UnitPopup: Character, Bags (drag/move RPC), Follow/Stay/Attack
 ## Author: Araxia
-## Version: 0.4.0
-## X-Story: docs/araxia/stories/3.1 3.2 4.4 4.5 (AraxiaClientWotLK)
+## Version: 0.5.1
+## SavedVariables: AraxiaPlayerbotsManagerDB
+## X-Story: docs/araxia/stories/3.1 3.2 4.4 4.5 4.6 (AraxiaClientWotLK)
 
 AraxiaPlayerbotsManager.lua

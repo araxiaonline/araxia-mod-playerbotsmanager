@@ -5,10 +5,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/AraxiaPlayerbotsManager"
 
-# Prefer explicit dest; else Mac bring-up symlink; else Windows-style relative.
+# Prefer explicit dest; else live Mac Games install; else repo bin/Mac|Win.
 DEST="${1:-}"
 if [[ -z "$DEST" ]]; then
-  if [[ -d "$ROOT/../AraxiaClientWotLK/bin/Mac/Interface/AddOns" ]]; then
+  if [[ -d "$HOME/Games/World of Warcraft WotLK Araxia/Interface/AddOns" ]]; then
+    DEST="$HOME/Games/World of Warcraft WotLK Araxia/Interface/AddOns/AraxiaPlayerbotsManager"
+  elif [[ -d "$ROOT/../AraxiaClientWotLK/bin/Mac/Interface/AddOns" ]]; then
     DEST="$ROOT/../AraxiaClientWotLK/bin/Mac/Interface/AddOns/AraxiaPlayerbotsManager"
   elif [[ -d "$ROOT/../AraxiaClientWotLK/bin/Win/Interface/AddOns" ]]; then
     DEST="$ROOT/../AraxiaClientWotLK/bin/Win/Interface/AddOns/AraxiaPlayerbotsManager"
@@ -21,3 +23,10 @@ fi
 mkdir -p "$(dirname "$DEST")"
 rsync -a --delete "$SRC/" "$DEST/"
 echo "Synced $SRC -> $DEST"
+
+# Keep repo bin/Mac tree in sync when the live Games install was the target.
+BIN_MAC="$ROOT/../AraxiaClientWotLK/bin/Mac/Interface/AddOns/AraxiaPlayerbotsManager"
+if [[ "$DEST" != "$BIN_MAC" && -d "$(dirname "$BIN_MAC")" ]]; then
+  rsync -a --delete "$SRC/" "$BIN_MAC/"
+  echo "Also synced -> $BIN_MAC"
+fi
